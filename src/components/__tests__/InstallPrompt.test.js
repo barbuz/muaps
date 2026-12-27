@@ -53,28 +53,57 @@ describe('InstallPrompt', () => {
     expect(screen.queryByRole('button', { name: 'Install' })).toBeNull();
   });
 
-  it('stays hidden when dismissed, installed, or not installable', () => {
+  it('collapses to an icon when dismissed, and expands back on a tap', async () => {
+    state.canPrompt = true;
     state.dismissed = true;
-    const { unmount } = render(InstallPrompt);
-    expect(screen.queryByRole('region', { name: 'Install Muaps' })).toBeNull();
-    unmount();
+    render(InstallPrompt);
 
+    expect(screen.queryByRole('region', { name: 'Install Muaps' })).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Show install options' }));
+
+    expect(screen.getByRole('region', { name: 'Install Muaps' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Install' })).toBeTruthy();
+    // Expanding reads the remembered dismissal; it does not clear it.
+    expect(installMocks.dismissInstall).not.toHaveBeenCalled();
+  });
+
+  it('shows nothing when installed or when the browser cannot install', () => {
     state = { canPrompt: true, isIos: false, standalone: true, dismissed: false };
+    const first = render(InstallPrompt);
+    expect(screen.queryByRole('region', { name: 'Install Muaps' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Show install options' })).toBeNull();
+    first.unmount();
+
+    state = { canPrompt: true, isIos: false, standalone: true, dismissed: true };
     const second = render(InstallPrompt);
     expect(screen.queryByRole('region', { name: 'Install Muaps' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Show install options' })).toBeNull();
     second.unmount();
 
     state = { canPrompt: false, isIos: false, standalone: false, dismissed: false };
     render(InstallPrompt);
     expect(screen.queryByRole('region', { name: 'Install Muaps' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Show install options' })).toBeNull();
   });
 
-  it('hides after the user dismisses it', async () => {
+  it('collapses to the icon after the user dismisses it', async () => {
     state.canPrompt = true;
     render(InstallPrompt);
 
-    await fireEvent.click(screen.getByRole('button', { name: 'Dismiss install prompt' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Hide install prompt' }));
     expect(installMocks.dismissInstall).toHaveBeenCalled();
     expect(screen.queryByRole('region', { name: 'Install Muaps' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Show install options' })).toBeTruthy();
+  });
+
+  it('keeps iOS instructions behind the collapsed icon', async () => {
+    state.isIos = true;
+    state.dismissed = true;
+    render(InstallPrompt);
+
+    expect(screen.queryByText(/Add to Home Screen/)).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Show install options' }));
+    expect(screen.getByText(/Add to Home Screen/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Install' })).toBeNull();
   });
 });
