@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, fireEvent, screen, waitFor } from '@testing-library/svelte';
+import { render, fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { zipSync } from 'fflate';
 import { flushPromises, FakeImage } from '../tests/setup.js';
 import { buildMapArchive } from './lib/mapArchive.js';
@@ -443,7 +443,7 @@ function zipStore(entries) {
 
     await waitFor(() => expect(dbMocks.addMap).toHaveBeenCalled());
     expect(dbMocks.addMap).toHaveBeenCalledWith(
-      expect.objectContaining({ imageWidth: 1234, imageHeight: 567 })
+      expect.objectContaining({ imageBlob: file, imageWidth: 1234, imageHeight: 567 })
     );
 
     globalThis.Image = OriginalImage;
@@ -514,6 +514,51 @@ function zipStore(entries) {
     expect(dbMocks.addMap).toHaveBeenCalledWith(expect.objectContaining({ name: 'Harbour walk' }));
   });
 
+  it('cancels the import from the name prompt', async () => {
+    dbMocks.getAllMaps.mockResolvedValue([]);
+    dbMocks.getAllReferencePoints.mockResolvedValue([]);
+    render(MapList);
+    await screen.findByText(/no maps yet/i);
+
+    globalThis.Image = FakeImage;
+    const file = new File(['data'], 'harbour_walk.png', { type: 'image/png' });
+    const input = document.querySelector('input[type="file"]');
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    fireEvent.change(input);
+
+    await screen.findByRole('dialog');
+    await fireEvent.click(screen.getByRole('button', { name: /^Cancel$/ }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(dbMocks.addMap).not.toHaveBeenCalled();
+  });
+
+  it('skips only the cancelled file in a multi-file import', async () => {
+    dbMocks.getAllMaps.mockResolvedValue([]);
+    dbMocks.getAllReferencePoints.mockResolvedValue([]);
+    render(MapList);
+    await screen.findByText(/no maps yet/i);
+
+    globalThis.Image = FakeImage;
+    const first = new File(['a'], 'first.png', { type: 'image/png' });
+    const second = new File(['b'], 'second.png', { type: 'image/png' });
+    const input = document.querySelector('input[type="file"]');
+    Object.defineProperty(input, 'files', { value: [first, second], configurable: true });
+    fireEvent.change(input);
+
+    await screen.findByRole('dialog');
+    await fireEvent.click(screen.getByRole('button', { name: /^Cancel$/ }));
+
+    // The second file still gets its own prompt.
+    await waitFor(() =>
+      expect(screen.getByRole('dialog').textContent).toContain('second.png'),
+    );
+    await fireEvent.click(screen.getByRole('button', { name: /^Import$/ }));
+
+    await waitFor(() => expect(dbMocks.addMap).toHaveBeenCalledTimes(1));
+    expect(dbMocks.addMap).toHaveBeenCalledWith(expect.objectContaining({ imageBlob: second }));
+  });
+
   it('explains when a map does not fit in storage', async () => {
     const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
     dbMocks.getAllMaps.mockResolvedValue([]);
@@ -560,6 +605,82 @@ function zipStore(entries) {
     await fireEvent.click(screen.getByRole('button', { name: /^Import$/ }));
 
     await waitFor(() => expect(persist).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe('MapList image editing', () => {
+  class SizedImage extends FakeImage {
+    constructor() {
+      super();
+      this.width = 1200;
+      this.height = 900;
+    }
+  }
+
+  function selectFile(file) {
+    const input = document.querySelector('input[type="file"]');
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    fireEvent.change(input);
+    return input;
+  }
+
+  async function startImport() {
+    dbMocks.getAllMaps.mockResolvedValue([]);
+    dbMocks.getAllReferencePoints.mockResolvedValue([]);
+    render(MapList);
+    await screen.findByText(/no maps yet/i);
+
+    globalThis.Image = SizedImage;
+    const file = new File(['data'], 'harbour.png', { type: 'image/png' });
+    selectFile(file);
+    await screen.findByRole('dialog', { name: /name this map/i });
+    return { file };
+  }
+
+  it('previews the image and offers an edit on import', async () => {
+    await startImport();
+
+    expect(screen.getByRole('img', { name: 'Map preview' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Edit image' })).toBeTruthy();
+  });
+
+  it('keeps the typed name across an edit and imports the edited image', async () => {
+    const { file } = await startImport();
+
+    const nameField = screen.getByRole('textbox', { name: 'Name' });
+    await fireEvent.input(nameField, { target: { value: 'Harbour walk' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Edit image' }));
+
+    const crop = await screen.findByRole('dialog', { name: /adjust image/i });
+    const apply = within(crop).getByRole('button', { name: 'Apply' });
+    await waitFor(() => expect(apply.disabled).toBe(false));
+    await fireEvent.click(apply);
+
+    // The name prompt reopens with the name typed before the edit.
+    const reopened = await screen.findByRole('textbox', { name: 'Name' });
+    expect(reopened.value).toBe('Harbour walk');
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+    await waitFor(() => expect(dbMocks.addMap).toHaveBeenCalled());
+
+    const payload = dbMocks.addMap.mock.calls.at(-1)[0];
+    expect(payload.name).toBe('Harbour walk');
+    expect(payload.imageBlob).toBeInstanceOf(Blob);
+    expect(payload.imageBlob).not.toBe(file);
+  });
+
+  it('imports the original image when the edit is cancelled', async () => {
+    const { file } = await startImport();
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Edit image' }));
+    const crop = await screen.findByRole('dialog', { name: /adjust image/i });
+    await fireEvent.click(within(crop).getByRole('button', { name: 'Cancel' }));
+
+    await screen.findByRole('textbox', { name: 'Name' });
+    await fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+
+    await waitFor(() => expect(dbMocks.addMap).toHaveBeenCalled());
+    expect(dbMocks.addMap).toHaveBeenCalledWith(expect.objectContaining({ imageBlob: file }));
   });
 });
 
