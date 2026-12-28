@@ -13,7 +13,7 @@ This file is injected into every conversation, so every line is a token cost. It
 
 ## Project
 
-Muaps (**M**aps **U**sually **A**re **P**aper **S**heets — and these are maps with **u** in it) is a serverless, offline-first PWA built with Svelte 5 (runes mode) + Vite 5 for georeferencing map photos and viewing GPS position offline.
+Muaps (**M**aps **U**sually **A**re **P**aper **S**heets — and these are maps with **u** in them) is a serverless, offline-first PWA built with Svelte 5 (runes mode) + Vite 5 for georeferencing map photos and viewing GPS position offline.
 No backend: all data (map images, reference points) lives in IndexedDB in the browser.
 
 ## Commands
@@ -83,11 +83,11 @@ public/
 
 ### Data model and coordinates
 - Reference points are fractions, not pixels: `u = x / D`, `v = y / D` with `D = imageDivisor(w, h) = max(w, h)`, stored y-down. Exact image rect: `[0, W/D] x [0, H/D]`.
-- Fitting uses one canonical y-up frame `(x, y) = (u, -v)`: a correct map has a **positive** determinant; `transformIsMirrored` means a likely misplaced point. Never fit raw y-down `(u, v)`. Test fixtures must be y-down (latitude decreases as `v` increases).
+- Fitting uses one canonical y-up frame `(x, y) = (u, -v)`: a correct map has a **positive** determinant; `transformIsMirrored` means a likely misplaced point. Never fit raw y-down `(u, v)`. Test fixtures should include y-down (latitude decreases as `v` increases).
 - View transform: `{ scale, translateX, translateY, rotation }`.
 - Geo transform (`calculateTransform`): `{ m, type, lon0, lat0 }`; `m` row-major 3x3 maps canonical fractions to local east/north metres about `(lon0, lat0)`; `type` is `'similarity' | 'affine'`; `m[6]`/`m[7]` are 0.
 - `createGeoreference(points)` is the single interface consumers hold: `{ type, lon0, lat0, uvToGeo(u,v), geoToUV(lon,lat), extentTransform, layout, isFolded(), isNearCollinear() }`. Module-level `uvToGeo`/`geoToUV`/`geoDistanceToUV` accept either shape.
-- Model ladder is a pure function of point count: **2 → similarity, 3 → affine, 4+ → affine MLS**. No auto-switching or residual threshold.
+- Model ladder is a pure function of point count: **2 → similarity, 3 → affine, 4+ → affine MLS**.
 - Fit in the local metric plane, never raw degrees.
 - Map records carry `imageWidth`/`imageHeight`; old rows are backfilled at boot by `backfillImageDimensions` (idempotent, retries failed decodes).
 - Longitude is cyclic: `wrapLongitude` folds to `[-180, 180)`, `planeOrigin` averages wrapped offsets. Never average raw `lon`.
@@ -104,7 +104,7 @@ public/
 - Reference flags are drawn in screen space (constant size, upright, foot on the point); the accuracy ring is drawn in image space as a real ground distance. Hit-test the flag using `FLAG_HIT` as well as the foot radius.
 - Graticule: one base grid per georeference at `{1,2,5}x10^k`; display level picked from `transform.scale`. Lines are Catmull-Rom Béziers with `DEFAULT_SAMPLES` (32). Labels sit outside the image, white on black, counter-rotated.
 - User marker: screen-space constant radius. Cancel the map scale with `scaleAbout` (one `ctx.transform`), never `translate/scale/translate` (the extra `translate` calls also perturb `MapViewer.test.js`'s `viewOffset()` heuristic). Draw the accuracy ring before cancellation. Off-map, draw an arrow at the ray's crossing of the image border (`projectToImageBorder`); Center on me aims at that border point.
-- The flag glyph is barbuz's "b" flipped; its source geometry is `flagMark.js` (`POINT_FLAG`, `FLAG_HIT`). Do not redraw it ad hoc.
+- The flag glyph is based on barbuz's "b" flipped; its source geometry is `flagMark.js` (`POINT_FLAG`, `FLAG_HIT`). Do not redraw it ad hoc.
 - Everything drawn on the image uses the map's `overlayColor` (additive field, optional in archives, no `DB_VERSION` bump), not the theme; details on it stay white. `DEFAULT_OVERLAY_COLOR` is `#1d4ed8`; normalise to `#rgb`/`#rrggbb` at every boundary. The picker is one hue slider whose stops keep white details at ≥4.5:1; preview updates live, Cancel/Escape/backdrop restore, Save persists via `db.setMapOverlayColor`. Use `overlayColorWithAlpha` for translucent rings/lines.
 - Canvas overlays do not follow the day/night theme; chrome does (`data-theme`, face classes `face--leo`/`face--barbuz`, `localStorage['muaps:theme']`, inline resolver in `index.html`).
 - Fonts are vendored and same-origin (`npm run fonts`); do not substitute files or change the Google request (it names Fraunces' custom axes). Nothing sets `font-variation-settings`. The SIL OFL licences sit beside the files and `NOTICE` records that they are not MIT.
