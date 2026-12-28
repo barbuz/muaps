@@ -48,6 +48,7 @@ src/
 │   ├── PdfPagePicker.svelte
 │   ├── PdfPagePreview.svelte
 │   ├── MapNameDialog.svelte
+│   ├── CropRotateDialog.svelte  # Import crop/rotate editor
 │   ├── PointSheet.svelte       # Add/edit point sheet
 │   ├── PointMoveBar.svelte
 │   ├── InstallPrompt.svelte
@@ -67,7 +68,7 @@ public/
 .github/workflows/              # test.yml, deploy.yml, tag-release.yml
 ```
 
-`src/lib/`: `db.js`, `transforms.js` (georeferencing), `viewport.js`, `draw.js`, `grid.js`, `mapMatch.js`, `mapName.js`, `coordinates.js`, `geolocation.js`, `pdf.js`, `mapArchive.js`, `libraryArchive.js`, `fileLaunch.js`, `shareTarget.js`, `saveFile.js`, `pageTitle.js`, `install.js`, `flagMark.js`, `demo.js`, `feedback.js`, `overlayColor.js`, `mapMode.js`, `theme.js`, `grounding.js`, `accuracy.js`, `brand-mark.svg`.
+`src/lib/`: `db.js`, `transforms.js` (georeferencing), `viewport.js`, `draw.js`, `grid.js`, `mapMatch.js`, `mapName.js`, `cropImage.js`, `coordinates.js`, `geolocation.js`, `pdf.js`, `mapArchive.js`, `libraryArchive.js`, `fileLaunch.js`, `shareTarget.js`, `saveFile.js`, `pageTitle.js`, `install.js`, `flagMark.js`, `demo.js`, `feedback.js`, `overlayColor.js`, `mapMode.js`, `theme.js`, `grounding.js`, `accuracy.js`, `brand-mark.svg`.
 `README.md` is reader-facing; `SETUP.md` covers deployment/icons/fonts. Do not copy architecture, versioning or coverage detail into `README.md`.
 
 ## Testing
@@ -134,7 +135,8 @@ public/
 - File Handling is desktop Chromium only: `file_handlers` in the manifest + `fileLaunch.js` (`launchQueue`); it is a no-op elsewhere.
 - Received-file prompt: `#add-muap` routes `MapList` with `addMapIntent` and shows a prompt with its own hidden input (`accept=".muap"`); a route cannot open a file dialog (no user activation). `dismissAddMapPrompt` is the only hider (it also clears the route with `history.replaceState`); a failed import leaves it up.
 - **Add Map** opens one `<input accept="image/*,application/pdf,.muap">` directly, with no `capture` and no in-app pre-menu. Do not add a second chooser.
-- Map names: `deriveMapName` produces the default from the filename (camera codes, dates, screenshots, PDF page suffixes, `Map · <date>` fallback). Each image/PDF import opens `MapNameDialog` (cancel hidden); `.muap` imports keep the archive name. Rename uses `db.renameMap`; `name` is already indexed, so no `DB_VERSION` bump.
+- Map names: `deriveMapName` produces the default from the filename (camera codes, dates, screenshots, PDF page suffixes, `Map · <date>` fallback). Each image/PDF import opens `MapNameDialog` with a preview and an optional **Edit image** button; Cancel skips that file (the rest of a batch still imports). `.muap` imports keep the archive name. Rename uses `db.renameMap`; `name` is already indexed, so no `DB_VERSION` bump.
+- Crop/rotate on import (`cropImage.js`, `CropRotateDialog.svelte`): bakes a new image blob before the map exists, so nothing downstream stores crop/rotation. Offered only for image/PDF imports; `.muap` and library imports skip it. JPEG re-encodes as JPEG (0.92), everything else PNG; long edge capped at 3000 px. Rotating resets the crop to the full image.
 - Map cards and the "Distance" sort use the same measure: `mapCenterDistanceMeters`, the ground distance to the centre of the footprint bounds. Never use a bounding-box-clamped distance for the badge.
 
 ### Offline / service worker

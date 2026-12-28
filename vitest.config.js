@@ -57,6 +57,7 @@ export default defineConfig({
         'src/lib/overlayColor.js': { lines: 100 },
         'src/lib/coordinates.js': { lines: 100 },
         'src/lib/mapName.js': { lines: 100 },
+        'src/lib/cropImage.js': { lines: 100 },
         'src/lib/geolocation.js': { lines: 100 },
         'src/lib/viewport.js': { lines: 100 },
         'src/lib/flagMark.js': { lines: 100 },

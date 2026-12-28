@@ -7,6 +7,7 @@ A Progressive Web App for georeferencing map photos and viewing your GPS positio
 ## Features
 
 - 📷 **Add a photo or a PDF** of a paper map and keep it in the browser
+- ✂️ **Crop and rotate on import** - trim a photo and turn a sideways scan before it is saved
 - 📍 **Georeference it** with two, three or more reference points
 - 🧭 **See your GPS position** on the image in real time, with an accuracy ring and an off-map arrow
 - 📱 **Built for the field** - pinch-zoom, double-tap zoom, pan and rotate
@@ -42,7 +43,7 @@ Once a fix arrives, tap the ring at the centre and choose **I'm here**: the demo
 ### 1. Add a Map
 On the landing page, use the camera or file upload to add a map image or PDF. On an empty library, the **Add a photo of a map, or a PDF, to begin** prompt opens the same picker. A PDF is rasterised to an image when you add it; if it has more than one page, a preview with a page slider lets you pick the right one. The reader that does this is kept on the device from install, so adding a PDF works offline. Everything is stored locally in IndexedDB.
 
-Each import offers a name prefilled with a readable version of the filename, so `IMG_20231114_123456.jpg` arrives as "14 Nov 2023" rather than the raw camera code. Accept it with **Import**, or edit it first. The new map then opens in the viewer, ready for reference points. An import that brings several maps at once - a library file, or several files picked together - stays on the landing page, where the new cards are. Rename a map later with the pencil on its card or **Rename** in the viewer menu; the `.muap` export uses the current name.
+Each import offers a name prefilled with a readable version of the filename, so `IMG_20231114_123456.jpg` arrives as "14 Nov 2023" rather than the raw camera code. The prompt previews the image; **Edit image** opens a crop-and-rotate view, where you can drag the corners to crop, rotate in quarter turns, and **Apply** to return to the prompt with the adjusted image. Editing is optional - accepting the name without editing imports the original. Accept it with **Import**, or **Cancel** to skip that file; the rest of a multi-file import continues. The new map then opens in the viewer, ready for reference points. An import that brings several maps at once - a library file, or several files picked together - stays on the landing page, where the new cards are. Rename a map later with the pencil on its card or **Rename** in the viewer menu; the `.muap` export uses the current name.
 
 ### 2. Add Reference Points
 Open **Reference points** (the flag button, top-left), then tap the map image where a point is. A bottom sheet asks for its real-world position, with the live fix and its accuracy shown above the actions:

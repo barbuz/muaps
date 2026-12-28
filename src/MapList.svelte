@@ -14,6 +14,7 @@
   import InstallPrompt from './components/InstallPrompt.svelte';
   import PdfPagePicker from './components/PdfPagePicker.svelte';
   import MapNameDialog from './components/MapNameDialog.svelte';
+  import CropRotateDialog from './components/CropRotateDialog.svelte';
   import GuideOverlay from './components/GuideOverlay.svelte';
   import {
     DEFAULT_DIRECTION,
@@ -92,6 +93,12 @@
   // Pending name prompt (import naming or rename). While non-null, a modal asks
   // for a name; `resolve` settles the promise the caller is awaiting.
   let namePrompt = $state(null);
+
+  // Pending crop/rotate editor, opened from the import name prompt. While
+  // non-null the editor covers the screen; `resolve` settles the promise
+  // processFile is awaiting with a baked blob, or null when the edit is
+  // cancelled.
+  let cropEditor = $state(null);
 
   let fileInput = $state(null);
   let mapFileInput = $state(null);
@@ -377,29 +384,63 @@
       const source = isPdfFile(file) ? await rasterisePdf(file) : { blob: file, name: file.name };
       if (!source) return []; // page choice was cancelled
 
-      const { thumbnail, width, height } = await createThumbnail(source.blob);
-
-      // Offer the derived name rather than forcing the raw filename on the
-      // user. Import is the only action: confirming without editing keeps the
-      // derived name, and a multi-file import costs one confirmation per file.
       const suggested = deriveMapName(source.name, { fallbackDate: file.lastModified });
-      const chosen = await askForName({
-        title: 'Name this map',
-        subtitle: `Imported from ${file.name}`,
-        initialName: suggested,
-        confirmLabel: 'Import',
-        cancelLabel: null,
-      });
 
-      const mapId = await addMap({
-        name: chosen ?? suggested,
-        imageBlob: source.blob,
-        thumbnail,
-        imageWidth: width,
-        imageHeight: height,
-      });
-      requestPersistentStorage();
-      return [mapId];
+      // The name prompt previews the image and offers an optional edit. Editing
+      // bakes a new blob, then the prompt reopens, so the flow is unchanged for
+      // anyone who never taps Edit.
+      let blob = source.blob;
+      let previewUrl = URL.createObjectURL(blob);
+      let draftName = suggested;
+      let chosen = suggested;
+
+      try {
+        for (;;) {
+          // Offer the derived name rather than forcing the raw filename on the
+          // user. Confirming without editing keeps the derived name, so a
+          // multi-file import costs one confirmation per file; Cancel skips
+          // this file and leaves the rest of the batch running.
+          const result = await askForName({
+            title: 'Name this map',
+            subtitle: `Imported from ${file.name}`,
+            initialName: draftName,
+            confirmLabel: 'Import',
+            cancelLabel: 'Cancel',
+            previewUrl,
+            editable: true,
+          });
+
+          if (result.type === 'cancel') return [];
+
+          if (result.type === 'edit') {
+            // Keep whatever was typed so the edit round-trip does not lose it.
+            draftName = result.name?.trim() || draftName;
+            const edited = await openCropEditor(previewUrl, blob.type);
+            if (edited) {
+              URL.revokeObjectURL(previewUrl);
+              blob = edited;
+              previewUrl = URL.createObjectURL(blob);
+            }
+            continue;
+          }
+
+          if (result.type === 'confirm') chosen = result.name ?? suggested;
+          break;
+        }
+
+        const { thumbnail, width, height } = await createThumbnail(blob);
+        const mapId = await addMap({
+          name: chosen,
+          imageBlob: blob,
+          thumbnail,
+          imageWidth: width,
+          imageHeight: height,
+        });
+        requestPersistentStorage();
+        return [mapId];
+      } finally {
+        URL.revokeObjectURL(previewUrl);
+      }
     } catch (error) {
       console.error('Error processing file:', error);
       // A file that is not a Muaps archive at all (e.g. an ordinary `.zip`) gets
@@ -513,6 +554,9 @@
     });
   }
 
+  // Resolves with { type: 'confirm', name } | { type: 'cancel' } | { type: 'edit', name }.
+  // An import prompt cannot be cancelled, but it can hand off to the crop editor;
+  // the typed name travels with the edit so it is not lost on the round-trip.
   function askForName(options) {
     return new Promise((resolve) => {
       namePrompt = { ...options, resolve };
@@ -522,12 +566,36 @@
   function confirmName(name) {
     const { resolve } = namePrompt;
     namePrompt = null;
-    resolve(name);
+    resolve({ type: 'confirm', name });
   }
 
   function cancelName() {
     const { resolve } = namePrompt;
     namePrompt = null;
+    resolve({ type: 'cancel' });
+  }
+
+  function editName(name) {
+    const { resolve } = namePrompt;
+    namePrompt = null;
+    resolve({ type: 'edit', name });
+  }
+
+  function openCropEditor(src, mimeType) {
+    return new Promise((resolve) => {
+      cropEditor = { src, mimeType, resolve };
+    });
+  }
+
+  function applyCrop(blob) {
+    const { resolve } = cropEditor;
+    cropEditor = null;
+    resolve(blob);
+  }
+
+  function cancelCrop() {
+    const { resolve } = cropEditor;
+    cropEditor = null;
     resolve(null);
   }
 
@@ -591,12 +659,13 @@
 
   async function handleRenameMap(map, event) {
     event.stopPropagation();
-    const name = await askForName({
+    const result = await askForName({
       title: 'Rename map',
       initialName: map.name,
       confirmLabel: 'Save',
       cancelLabel: 'Cancel',
     });
+    const name = result.type === 'confirm' ? result.name : null;
     if (!name || name === map.name) return;
 
     try {
@@ -774,8 +843,19 @@
       initialName={namePrompt?.initialName}
       confirmLabel={namePrompt?.confirmLabel}
       cancelLabel={namePrompt?.cancelLabel}
+      previewUrl={namePrompt?.previewUrl}
+      onedit={namePrompt?.editable ? editName : undefined}
       onconfirm={confirmName}
       oncancel={cancelName}
+    />
+  {/if}
+
+  {#if cropEditor}
+    <CropRotateDialog
+      src={cropEditor.src}
+      mimeType={cropEditor.mimeType}
+      onapply={applyCrop}
+      oncancel={cancelCrop}
     />
   {/if}
 

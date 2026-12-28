@@ -77,6 +77,29 @@ describe('MapNameDialog', () => {
     expect(screen.getByRole('button', { name: 'Skip' })).toBeTruthy();
   });
 
+  it('shows a preview and an Edit button that carries the typed name', async () => {
+    const onedit = vi.fn();
+    mount({ previewUrl: 'blob:mock', onedit, initialName: 'Harbour' });
+
+    const img = screen.getByRole('img', { name: 'Map preview' });
+    expect(img.getAttribute('src')).toBe('blob:mock');
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Edit image' }));
+    expect(onedit).toHaveBeenCalledWith('Harbour');
+  });
+
+  it('omits the Edit button when no edit handler is given', () => {
+    mount({ previewUrl: 'blob:mock' });
+
+    expect(screen.queryByRole('button', { name: 'Edit image' })).toBeNull();
+  });
+
+  it('does not render a preview without a preview URL', () => {
+    mount();
+
+    expect(screen.queryByRole('img')).toBeNull();
+  });
+
   it('hides the cancel action and ignores dismissal when cancelLabel is null', async () => {
     const { oncancel } = mount({ confirmLabel: 'Import', cancelLabel: null });
 

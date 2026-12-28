@@ -8,8 +8,10 @@
     initialName = '',
     confirmLabel = 'Save',
     cancelLabel = 'Cancel',
+    previewUrl = '',
     onconfirm,
     oncancel,
+    onedit,
   } = $props();
 
   // The dialog is mounted fresh for each prompt, so the initial prop is read
@@ -47,6 +49,16 @@
     <h2 id="name-dialog-title">{title}</h2>
     {#if subtitle}
       <p class="name-dialog-subtitle">{subtitle}</p>
+    {/if}
+    {#if previewUrl}
+      <div class="name-dialog-preview">
+        <img src={previewUrl} alt="Map preview" />
+        {#if onedit}
+          <button type="button" class="name-dialog-edit" onclick={() => onedit(name)}>
+            Edit image
+          </button>
+        {/if}
+      </div>
     {/if}
     <label class="name-dialog-field">
       <span>Name</span>
