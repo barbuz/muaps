@@ -11,6 +11,7 @@ import {
   isMuapsFile,
   readMapArchive,
   suggestedArchiveName,
+  suggestedShareName,
   unzip,
 } from './mapArchive.js';
 
@@ -508,6 +509,13 @@ describe('suggestedArchiveName', () => {
   });
 });
 
+describe('suggestedShareName', () => {
+  it('adds the zip tail so messaging apps deliver the file', () => {
+    expect(suggestedShareName('Old town plan')).toBe('Old town plan.muap.zip');
+    expect(suggestedShareName('  ')).toBe('map.muap.zip');
+  });
+});
+
 describe('isMuapsFile', () => {
   it('accepts a .muap extension', async () => {
     expect(await isMuapsFile({ name: 'map.muap', type: '' })).toBe(true);
@@ -521,6 +529,17 @@ describe('isMuapsFile', () => {
 
     const notZip = new Blob([new Uint8Array([1, 2, 3, 4])], { type: 'application/x-muap' });
     notZip.name = 'map';
+    expect(await isMuapsFile(notZip)).toBe(false);
+  });
+
+  it('accepts the .muap.zip name a shared map travels under', async () => {
+    const zip = zipStore([{ name: 'map.json', data: encoder.encode('{}') }]);
+    const file = new Blob([zip], { type: 'application/zip' });
+    file.name = 'Old town plan.muap.zip';
+    expect(await isMuapsFile(file)).toBe(true);
+
+    const notZip = new Blob([new Uint8Array([1, 2, 3, 4])], { type: 'application/zip' });
+    notZip.name = 'Old town plan.muap.zip';
     expect(await isMuapsFile(notZip)).toBe(false);
   });
 

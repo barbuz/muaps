@@ -3,7 +3,7 @@
   import { getAllMaps, getAllReferencePoints, addMap, importMap, deleteMap, renameMap } from './lib/db.js';
   import { createPositionWatch } from './lib/geolocation.js';
   import { isPdfFile, loadPdf, renderPdfPageToBlob, PdfReaderUnavailableError } from './lib/pdf.js';
-  import { isMuapsFile, readMapArchive, NotMuapsError, ARCHIVE_MIME } from './lib/mapArchive.js';
+  import { isMuapsFile, readMapArchive, NotMuapsError, suggestedShareName, SHARE_ARCHIVE_MIME } from './lib/mapArchive.js';
   import { buildLibraryArchive, readLibraryArchive } from './lib/libraryArchive.js';
   import { shareOrDownload } from './lib/saveFile.js';
   import { consumeLaunchedFiles } from './lib/fileLaunch.js';
@@ -725,7 +725,7 @@
       );
       libraryProgress = { label: 'Saving…' };
 
-      const file = new File([archive], 'muaps-library.muap', { type: ARCHIVE_MIME });
+      const file = new File([archive], suggestedShareName('muaps-library'), { type: SHARE_ARCHIVE_MIME });
       await shareOrDownload(file, { title: 'Muaps library' });
     } catch (error) {
       console.error('Error exporting maps:', error);
@@ -743,10 +743,11 @@
   // capture hint) only duplicates the platform's own choice. PDF is included
   // because a map is often a sheet, and on Android/Chromium a non-image type in
   // `accept` is also what restores the Camera entry that `image/*` alone hides.
-  // `.muap` lets a shared map be picked like any other file; the generic zip
-  // types are deliberately absent, so the dialog does not offer every `.zip` on
-  // the device. A `.muap` whose extension was stripped still imports, because
-  // `isMuapsFile` also matches a zip MIME with ZIP magic bytes.
+  // `.muap.zip` is the name a shared archive travels under, because messaging
+  // apps only deliver a fixed set of document extensions; `.muap` stays for
+  // files saved before that, and a non-Muaps zip gets a clear message. A file
+  // whose extension was stripped still imports, because `isMuapsFile` also
+  // matches a zip MIME with ZIP magic bytes.
   function openFilePicker() {
     fileInput.click();
   }
@@ -784,7 +785,7 @@
     <input
       bind:this={fileInput}
       type="file"
-      accept="image/*,application/pdf,.muap"
+      accept="image/*,application/pdf,.muap,.zip"
       onchange={handleFileSelect}
       style="display: none;"
     />
@@ -792,7 +793,7 @@
     <input
       bind:this={mapFileInput}
       type="file"
-      accept=".muap"
+      accept=".muap,.zip"
       onchange={handleFileSelect}
       style="display: none;"
     />
@@ -804,12 +805,14 @@
       <h2>You have been sent a Muaps map</h2>
       <p>
         Muaps is a free app that shows your position on a photo of a paper map,
-        even with no connection. The <code>.muap</code> file carries the map and
-        the places it was calibrated against, so there is nothing to set up.
+        even with no connection. The file carries the map and the places it was
+        calibrated against, so there is nothing to set up.
       </p>
       <p>
         Choose it from your downloads or messages and it opens here, on this
-        device. Add Muaps to your home screen to keep it working offline.
+        device. It is often named <code>.muap.zip</code>; choose it as it is
+        rather than unzipping it. Add Muaps to your home screen to keep it
+        working offline.
       </p>
       <div class="receive-actions">
         <button class="upload-btn" onclick={openMapFilePicker}>Choose the map file</button>

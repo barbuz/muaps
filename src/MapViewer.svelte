@@ -5,7 +5,7 @@
   import { screenToImage, imageToScreen, getPointAtScreen, pinchZoomTransform, centerOnImagePoint, projectToImageBorder } from './lib/viewport.js';
   import { buildGraticule } from './lib/grid.js';
   import { drawGraticule, drawPendingPoint, drawReferencePoints } from './lib/draw.js';
-  import { buildMapArchive, suggestedArchiveName, ARCHIVE_MIME } from './lib/mapArchive.js';
+  import { buildMapArchive, suggestedShareName, SHARE_ARCHIVE_MIME } from './lib/mapArchive.js';
   import { shareOrDownload } from './lib/saveFile.js';
   import { createPositionWatch } from './lib/geolocation.js';
   import { DEFAULT_OVERLAY_COLOR, normalizeOverlayColor } from './lib/overlayColor.js';
@@ -848,14 +848,16 @@
     window.location.hash = '';
   }
 
-  // Export the map as a `.muap` archive. The native share sheet is only offered
-  // where the platform accepts this file type (iOS Safari); Chrome downloads.
+  // Export the map as a `.muap.zip` archive. The `.zip` tail is what messaging
+  // apps deliver - WhatsApp silently drops a `.muap` - and the file is a ZIP
+  // either way. The native share sheet is only offered where the platform
+  // accepts this file type (iOS Safari); Chrome downloads.
   async function exportMap() {
     if (!map || exporting) return;
     exporting = true;
     try {
       const archive = await buildMapArchive({ map, referencePoints, imageBlob: map.imageBlob });
-      const file = new File([archive], suggestedArchiveName(map.name), { type: ARCHIVE_MIME });
+      const file = new File([archive], suggestedShareName(map.name), { type: SHARE_ARCHIVE_MIME });
       const message = sharedMapMessage();
       await shareOrDownload(file, {
         title: map.name,

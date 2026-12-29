@@ -936,14 +936,16 @@ describe('MapList add map', () => {
     expect(screen.queryByRole('button', { name: /choose file/i })).toBeNull();
   });
 
-  it('offers .muap files in the picker but not generic zips', async () => {
+  it('offers both .muap and .zip files in the picker', async () => {
     await renderList();
     await screen.findByText('Downtown');
     const input = document.querySelector('input[type="file"]');
     const accept = input.getAttribute('accept');
     expect(accept).toContain('.muap');
-    // The dialog must not offer every .zip on the device; a stripped-extension
-    // archive still imports via isMuapsFile's zip-magic check.
+    // A shared map travels as `.muap.zip`, because messaging apps only deliver
+    // a fixed set of document extensions. A zip that is not a Muaps map gets a
+    // specific message rather than being quietly hidden from the picker.
+    expect(accept).toContain('.zip');
     expect(accept).not.toContain('application/zip');
   });
 });
@@ -990,7 +992,7 @@ describe('MapList received-file prompt', () => {
     const choose = await screen.findByRole('button', { name: /choose the map file/i });
     fireEvent.click(choose);
     expect(clicked).toHaveLength(1);
-    expect(clicked[0].getAttribute('accept')).toBe('.muap');
+    expect(clicked[0].getAttribute('accept')).toBe('.muap,.zip');
   });
 
   it('leaves the library picker able to take photos and PDFs', async () => {
@@ -1086,6 +1088,21 @@ describe('MapList .muap imports', () => {
     selectFiles([await archiveFile()]);
 
     await waitFor(() => expect(window.location.hash).toBe('#map/1'));
+  });
+
+  it('imports the .muap.zip name a shared map arrives under', async () => {
+    dbMocks.getAllMaps.mockResolvedValue([]);
+    dbMocks.getAllReferencePoints.mockResolvedValue([]);
+    globalThis.Image = FakeImage;
+    render(MapList);
+    await screen.findByText(/no maps yet/i);
+
+    // WhatsApp and friends only deliver `.zip`, so the shared archive is named
+    // `.muap.zip`; the reader matches it by its magic bytes, not the last dot.
+    selectFiles([await archiveFile('Shared map.muap.zip')]);
+
+    await waitFor(() => expect(dbMocks.importMap).toHaveBeenCalled());
+    expect(dbMocks.importMap.mock.calls[0][0].name).toBe('Shared map');
   });
 
   it('warns but still imports an archive from a newer format version', async () => {
@@ -1345,8 +1362,9 @@ describe('MapList library archive', () => {
 
     await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
     const file = share.mock.calls[0][0].files[0];
-    expect(file.name).toBe('muaps-library.muap');
-    expect(file.type).toBe('application/x-muap');
+    // The `.zip` tail is what WhatsApp and other messaging apps deliver.
+    expect(file.name).toBe('muaps-library.muap.zip');
+    expect(file.type).toBe('application/zip');
 
     const library = await readLibraryArchive(file);
     expect(library.maps.map((entry) => entry.map.name)).toEqual(['Downtown', 'Harbor']);

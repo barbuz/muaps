@@ -27,7 +27,7 @@ To point a domain at the site:
 2. Settings → Pages → Custom domain: enter the domain and save. With a custom Actions workflow no `CNAME` file is created or needed.
 3. Wait for the certificate to be issued, then tick **Enforce HTTPS**.
 
-Because the origin changes, an installed copy on the old URL keeps its own IndexedDB and starts empty on the new one. Before switching, use **export all maps** in the old URL's landing page footer to pack the whole collection into one `.muap`, then add that file on the new origin: every map and its reference points imports in one step.
+Because the origin changes, an installed copy on the old URL keeps its own IndexedDB and starts empty on the new one. Before switching, use **export all maps** in the old URL's landing page footer to pack the whole collection into one `.muap.zip`, then add that file on the new origin: every map and its reference points imports in one step.
 
 ## Deploying to GitHub Pages
 

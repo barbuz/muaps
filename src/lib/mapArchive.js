@@ -25,11 +25,16 @@ import { normalizeOverlayColor } from './overlayColor.js';
 export const ARCHIVE_FORMAT = 'muaps-map';
 export const ARCHIVE_FORMAT_VERSION = 1;
 export const MUAPS_EXTENSION = '.muap';
-// A custom MIME type, not `application/zip`: browsers and Android download
-// managers derive an extension from the MIME type, so a zip label turns a
-// shared or downloaded `map.muap` into `map.muap.zip`. An unregistered type has
-// no preferred extension, so the `.muap` name survives.
+// The type of the archive Blob. Everything that leaves the app is named and
+// typed as a ZIP (below), because a custom type is what messaging apps reject.
 export const ARCHIVE_MIME = 'application/x-muap';
+// The file that leaves the app for another person carries a `.zip` tail as well
+// as the `.muap` one. WhatsApp (and other messaging apps) only deliver a fixed
+// list of document extensions and will hold back or refuse to open anything
+// else, however valid the bytes are. The archive is a ZIP either way, and
+// `isMuapsFile` matches it by its magic bytes, so the extra tail costs nothing.
+export const SHARE_EXTENSION = '.zip';
+export const SHARE_ARCHIVE_MIME = 'application/zip';
 export const MAP_ENTRY_NAME = 'map.json';
 
 // ZIP MIME types that may still arrive from desktop zip tools or older exports.
@@ -335,8 +340,19 @@ export function suggestedArchiveName(name) {
 }
 
 /**
- * Whether a picked file looks like a `.muap` archive: either the extension, or
- * a muap/ZIP/unknown MIME type confirmed by the ZIP magic bytes.
+ * A `.muap` filename a messaging app will deliver: the same archive, with a
+ * `.zip` tail so WhatsApp and friends accept it.
+ * @param {string} name
+ * @returns {string}
+ */
+export function suggestedShareName(name) {
+  return `${suggestedArchiveName(name)}${SHARE_EXTENSION}`;
+}
+
+/**
+ * Whether a picked file looks like a Muaps archive: a `.muap` name, or a
+ * muap/ZIP/unknown MIME type confirmed by the ZIP magic bytes. A `.muap.zip`
+ * name reaches the archive this way, through its ZIP type and magic bytes.
  * @param {File|Blob} file
  * @returns {Promise<boolean>}
  */
