@@ -1,7 +1,7 @@
 // Saving a generated file to the device. The native share sheet is only
 // offered where the platform accepts the file type (iOS Safari); Chrome's Web
 // Share implementation permits a fixed list of extensions and MIME types, and
-// `.muap` is not on it, so Chrome downloads instead.
+// the map archive is not on it, so Chrome downloads instead.
 
 export function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob);

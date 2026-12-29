@@ -2500,7 +2500,7 @@ describe("MapViewer export", () => {
     });
   }
 
-  it("exports the map as a .muap file through the native share sheet", async () => {
+  it("exports the map as a .muap.zip file through the native share sheet", async () => {
     const share = vi.fn(async () => {});
     const canShare = vi.fn(() => true);
     vi.stubGlobal("navigator", { ...navigator, share, canShare });
@@ -2518,8 +2518,10 @@ describe("MapViewer export", () => {
     const shared = share.mock.calls[0][0];
     assert.equal(shared.files.length, 1);
     assert.ok(shared.files[0] instanceof File);
-    assert.equal(shared.files[0].name, "Old town plan.muap");
-    assert.equal(shared.files[0].type, "application/x-muap");
+    // The `.zip` tail is what messaging apps deliver; WhatsApp silently holds
+    // back a `.muap`. The bytes are the same ZIP archive either way.
+    assert.equal(shared.files[0].name, "Old town plan.muap.zip");
+    assert.equal(shared.files[0].type, "application/zip");
     // The file cannot carry a link, so the message text is the only thing that
     // tells the recipient where to open it. The base prefix comes from the
     // deployment, so only the route is asserted here.
@@ -2549,11 +2551,11 @@ describe("MapViewer export", () => {
 
     assert.equal(share.mock.calls.length, 0);
     assert.equal(clicks.length, 1);
-    assert.equal(clicks[0].download, "Old town plan.muap");
+    assert.equal(clicks[0].download, "Old town plan.muap.zip");
     // The download says nothing on its own, so the dialog explains what landed
     // and how the file and its link travel together.
     await screen.findByRole("dialog", { name: "Map exported" });
-    screen.getByText("Old town plan.muap");
+    screen.getByText("Old town plan.muap.zip");
     screen.getByText(/Open this map in Muaps: .*#add-muap$/);
     screen.getByText(/asks for the file, so the other person needs both/);
     screen.getByRole("button", { name: "Copy message" });

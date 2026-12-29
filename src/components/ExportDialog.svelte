@@ -48,6 +48,7 @@
     <p class="export-message">{message}</p>
     <p class="export-note">
       The link opens Muaps and asks for the file, so the other person needs both.
+      Muaps opens the <code>.zip</code> directly, so they should not unzip it.
     </p>
     {#if copyState === 'copied'}
       <p class="export-copy-status" role="status">Message copied.</p>
