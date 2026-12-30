@@ -18,6 +18,7 @@ import {
   spectrumOverlayColor,
 } from "../../lib/overlayColor.js";
 import { clearFeedbackAttachment, getFeedbackAttachment } from "../../lib/feedback.js";
+import { unzip } from "../../lib/mapArchive.js";
 import assert from "node:assert/strict";
 
 const SPECTRUM_BASE = hexToHsl(DEFAULT_OVERLAY_COLOR);
@@ -2522,11 +2523,17 @@ describe("MapViewer export", () => {
     // back a `.muap`. The bytes are the same ZIP archive either way.
     assert.equal(shared.files[0].name, "Old town plan.muap.zip");
     assert.equal(shared.files[0].type, "application/zip");
+    // The outer zip holds the archive as a single `.muap`, so a recipient who
+    // only gets an "unzip" action still ends up with a file Muaps can open.
+    const entries = unzip(new Uint8Array(await shared.files[0].arrayBuffer()));
+    assert.deepEqual([...entries.keys()], ["Old town plan.muap"]);
     // The file cannot carry a link, so the message text is the only thing that
     // tells the recipient where to open it. The base prefix comes from the
     // deployment, so only the route is asserted here.
     assert.ok(shared.text.includes("Open this map in Muaps:"));
     assert.match(shared.text, /#add-muap$/);
+    // WhatsApp may offer only an unzip action, so the message says what to do.
+    assert.ok(shared.text.startsWith("If your phone offers to unzip the attachment, unzip it first."));
     // The sheet carries the message itself, so there is nothing to copy.
     assert.equal(screen.queryByRole("button", { name: "Copy message" }), null);
   });
@@ -2556,7 +2563,7 @@ describe("MapViewer export", () => {
     // and how the file and its link travel together.
     await screen.findByRole("dialog", { name: "Map exported" });
     screen.getByText("Old town plan.muap.zip");
-    screen.getByText(/Open this map in Muaps: .*#add-muap$/);
+    screen.getByText(/unzip the attachment, unzip it first\. Open this map in Muaps: .*#add-muap$/);
     screen.getByText(/asks for the file, so the other person needs both/);
     screen.getByRole("button", { name: "Copy message" });
     screen.getByRole("button", { name: "Close" });
@@ -2588,7 +2595,7 @@ describe("MapViewer export", () => {
     // The same words the share sheet would have carried, so the two paths out
     // cannot drift apart.
     assert.equal(writeText.mock.calls.length, 1);
-    assert.match(writeText.mock.calls[0][0], /^Open this map in Muaps: .*#add-muap$/);
+    assert.match(writeText.mock.calls[0][0], /^If your phone offers to unzip the attachment, unzip it first\. Open this map in Muaps: .*#add-muap$/);
     await screen.findByText("Message copied.");
 
     HTMLAnchorElement.prototype.click = originalClick;
@@ -2611,7 +2618,7 @@ describe("MapViewer export", () => {
     await settle();
     // The message is on screen whether or not the copy can work, so the reader
     // can select it by hand.
-    await screen.findByText(/Open this map in Muaps: .*#add-muap$/);
+    await screen.findByText(/unzip the attachment, unzip it first\. Open this map in Muaps: .*#add-muap$/);
     fireEvent.click(await screen.findByRole("button", { name: "Copy message" }));
     await settle();
 
