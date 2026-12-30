@@ -12,7 +12,6 @@ import {
   readMapArchive,
   suggestedArchiveName,
   unzip,
-  unwrapMuapEntry,
 } from './mapArchive.js';
 
 export const LIBRARY_ENTRY_NAME = 'library.json';
@@ -138,7 +137,7 @@ function parseLibraryDocument(bytes) {
  *   reader's `{ map, referencePoints, imageBlob, warnings }`; `null` when the
  *   file is a single-map archive.
  */
-export async function readLibraryArchive(blob, depth = 0) {
+export async function readLibraryArchive(blob) {
   const bytes = new Uint8Array(await blob.arrayBuffer());
 
   let entries;
@@ -150,12 +149,7 @@ export async function readLibraryArchive(blob, depth = 0) {
   }
 
   const manifest = entries.get(LIBRARY_ENTRY_NAME);
-  if (!manifest) {
-    // A shared library travels as a `.muap` inside a `.zip`; unwrap one level.
-    const inner = depth === 0 ? unwrapMuapEntry(entries) : null;
-    if (!inner) return null;
-    return readLibraryArchive(new Blob([inner], { type: ARCHIVE_MIME }), depth + 1);
-  }
+  if (!manifest) return null;
 
   const document = parseLibraryDocument(manifest);
   const maps = [];

@@ -25,18 +25,11 @@ import { normalizeOverlayColor } from './overlayColor.js';
 export const ARCHIVE_FORMAT = 'muaps-map';
 export const ARCHIVE_FORMAT_VERSION = 1;
 export const MUAPS_EXTENSION = '.muap';
-// The type of the archive Blob. Everything that leaves the app is named and
-// typed as a ZIP (below), because a custom type is what messaging apps reject.
+// A custom MIME type, not `application/zip`: browsers and Android download
+// managers derive an extension from the MIME type, so a zip label turns a
+// shared or downloaded `map.muap` into `map.muap.zip`. An unregistered type has
+// no preferred extension, so the `.muap` name survives.
 export const ARCHIVE_MIME = 'application/x-muap';
-// The file that leaves the app for another person carries a `.zip` tail as well
-// as the `.muap` one. WhatsApp (and other messaging apps) only deliver a fixed
-// list of document extensions and will hold back or refuse to open anything
-// else, however valid the bytes are. The outer ZIP holds the archive as its
-// single `.muap` entry, so an app that only offers "unzip" still yields a file
-// Muaps can open; `readMapArchive` unwraps the outer layer, so choosing the
-// `.muap.zip` as it is works too.
-export const SHARE_EXTENSION = '.zip';
-export const SHARE_ARCHIVE_MIME = 'application/zip';
 export const MAP_ENTRY_NAME = 'map.json';
 
 // ZIP MIME types that may still arrive from desktop zip tools or older exports.
@@ -342,50 +335,8 @@ export function suggestedArchiveName(name) {
 }
 
 /**
- * A `.muap` filename a messaging app will deliver: the same archive, with a
- * `.zip` tail so WhatsApp and friends accept it.
- * @param {string} name
- * @returns {string}
- */
-export function suggestedShareName(name) {
-  return `${suggestedArchiveName(name)}${SHARE_EXTENSION}`;
-}
-
-/**
- * Wrap an archive in the outer ZIP that is actually shared. Messaging apps
- * deliver a ZIP but often offer only to unzip it, so the archive travels as the
- * single `.muap` entry inside: unzipping yields a file Muaps can open, and
- * choosing the outer ZIP works because the reader unwraps it.
- * @param {Blob} archive
- * @param {string} name
- * @returns {Promise<Blob>}
- */
-export async function buildShareArchive(archive, name) {
-  const bytes = new Uint8Array(await archive.arrayBuffer());
-  // The inner archive is already compressed, so the outer layer stores it.
-  const zip = zipSync({ [suggestedArchiveName(name)]: [bytes, { level: 0 }] });
-  return new Blob([zip], { type: SHARE_ARCHIVE_MIME });
-}
-
-/**
- * The single `.muap` entry of a share container, or `null` when the ZIP is not
- * that shape. Only a one-entry ZIP is unwrapped, so an ordinary folder of files
- * is never mistaken for a map.
- * @param {Map<string, Uint8Array>} entries
- * @returns {Uint8Array|null}
- */
-export function unwrapMuapEntry(entries) {
-  if (entries.size !== 1) return null;
-  const [entry] = entries;
-  if (!entry) return null;
-  const [name, bytes] = entry;
-  return name.toLowerCase().endsWith(MUAPS_EXTENSION) ? bytes : null;
-}
-
-/**
- * Whether a picked file looks like a Muaps archive: a `.muap` name, or a
- * muap/ZIP/unknown MIME type confirmed by the ZIP magic bytes. A `.muap.zip`
- * name reaches the archive this way, through its ZIP type and magic bytes.
+ * Whether a picked file looks like a `.muap` archive: either the extension, or
+ * a muap/ZIP/unknown MIME type confirmed by the ZIP magic bytes.
  * @param {File|Blob} file
  * @returns {Promise<boolean>}
  */
@@ -451,28 +402,17 @@ export async function buildMapArchive({ map, referencePoints = [], imageBlob }) 
 
 /**
  * Parse a `.muap` blob back into a map record, its reference points and the
- * image blob. A shared `.muap.zip` envelope is unwrapped one level. Throws a
- * descriptive error for anything that is not a valid archive; returns
- * `warnings` for an archive written by a newer format version.
+ * image blob. Throws a descriptive error for anything that is not a valid
+ * archive; returns `warnings` for an archive written by a newer format version.
  * @param {Blob} blob
  * @returns {Promise<{map: Object, referencePoints: Array<Object>, imageBlob: Blob, warnings: Array<string>}>}
  */
 export async function readMapArchive(blob) {
-  return readMapArchiveLevel(blob, 0);
-}
-
-async function readMapArchiveLevel(blob, depth) {
   const bytes = new Uint8Array(await blob.arrayBuffer());
   const entries = unzip(bytes);
 
   const documentBytes = entries.get(MAP_ENTRY_NAME);
   if (!documentBytes) {
-    // A shared map travels as a `.muap` inside a `.zip`; unwrap one level, so
-    // the recipient can choose the ZIP as it is instead of unzipping it.
-    const inner = depth === 0 ? unwrapMuapEntry(entries) : null;
-    if (inner) {
-      return readMapArchiveLevel(new Blob([inner], { type: ARCHIVE_MIME }), depth + 1);
-    }
     throw notMuaps(`Not a Muaps archive: missing ${MAP_ENTRY_NAME}`);
   }
 

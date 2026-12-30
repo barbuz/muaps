@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { zipSync } from 'fflate';
 import { flushPromises, FakeImage } from '../tests/setup.js';
-import { buildMapArchive, buildShareArchive } from './lib/mapArchive.js';
+import { buildMapArchive } from './lib/mapArchive.js';
 import { buildLibraryArchive, readLibraryArchive } from './lib/libraryArchive.js';
 import { clearFeedbackAttachment, getFeedbackAttachment } from './lib/feedback.js';
 import MapList from './MapList.svelte';
@@ -936,16 +936,14 @@ describe('MapList add map', () => {
     expect(screen.queryByRole('button', { name: /choose file/i })).toBeNull();
   });
 
-  it('offers both .muap and .zip files in the picker', async () => {
+  it('offers .muap files in the picker but not generic zips', async () => {
     await renderList();
     await screen.findByText('Downtown');
     const input = document.querySelector('input[type="file"]');
     const accept = input.getAttribute('accept');
     expect(accept).toContain('.muap');
-    // A shared map travels as `.muap.zip`, because messaging apps only deliver
-    // a fixed set of document extensions. A zip that is not a Muaps map gets a
-    // specific message rather than being quietly hidden from the picker.
-    expect(accept).toContain('.zip');
+    // The dialog must not offer every .zip on the device; a stripped-extension
+    // archive still imports via isMuapsFile's zip-magic check.
     expect(accept).not.toContain('application/zip');
   });
 });
@@ -992,7 +990,7 @@ describe('MapList received-file prompt', () => {
     const choose = await screen.findByRole('button', { name: /choose the map file/i });
     fireEvent.click(choose);
     expect(clicked).toHaveLength(1);
-    expect(clicked[0].getAttribute('accept')).toBe('.muap,.zip');
+    expect(clicked[0].getAttribute('accept')).toBe('.muap');
   });
 
   it('leaves the library picker able to take photos and PDFs', async () => {
@@ -1088,42 +1086,6 @@ describe('MapList .muap imports', () => {
     selectFiles([await archiveFile()]);
 
     await waitFor(() => expect(window.location.hash).toBe('#map/1'));
-  });
-
-  it('imports a .muap.zip envelope without unzipping it', async () => {
-    dbMocks.getAllMaps.mockResolvedValue([]);
-    dbMocks.getAllReferencePoints.mockResolvedValue([]);
-    globalThis.Image = FakeImage;
-    render(MapList);
-    await screen.findByText(/no maps yet/i);
-
-    // This is the shape an export leaves the app in: the `.muap` archive sits
-    // as the only entry of the outer zip, so choosing the zip imports it.
-    const flat = await buildMapArchive({
-      map: { name: 'Shared map', imageWidth: 800, imageHeight: 600 },
-      referencePoints: [{ u: 0.1, v: 0.2, lon: 8.0, lat: 47.0 }],
-      imageBlob: new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' }),
-    });
-    const shared = await buildShareArchive(flat, 'Shared map');
-    selectFiles([new File([shared], 'Shared map.muap.zip', { type: 'application/zip' })]);
-
-    await waitFor(() => expect(dbMocks.importMap).toHaveBeenCalled());
-    expect(dbMocks.importMap.mock.calls[0][0].name).toBe('Shared map');
-  });
-
-  it('imports the .muap.zip name a shared map arrives under', async () => {
-    dbMocks.getAllMaps.mockResolvedValue([]);
-    dbMocks.getAllReferencePoints.mockResolvedValue([]);
-    globalThis.Image = FakeImage;
-    render(MapList);
-    await screen.findByText(/no maps yet/i);
-
-    // WhatsApp and friends only deliver `.zip`, so the shared archive is named
-    // `.muap.zip`; the reader matches it by its magic bytes, not the last dot.
-    selectFiles([await archiveFile('Shared map.muap.zip')]);
-
-    await waitFor(() => expect(dbMocks.importMap).toHaveBeenCalled());
-    expect(dbMocks.importMap.mock.calls[0][0].name).toBe('Shared map');
   });
 
   it('warns but still imports an archive from a newer format version', async () => {
@@ -1383,9 +1345,8 @@ describe('MapList library archive', () => {
 
     await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
     const file = share.mock.calls[0][0].files[0];
-    // The `.zip` tail is what WhatsApp and other messaging apps deliver.
-    expect(file.name).toBe('muaps-library.muap.zip');
-    expect(file.type).toBe('application/zip');
+    expect(file.name).toBe('muaps-library.muap');
+    expect(file.type).toBe('application/x-muap');
 
     const library = await readLibraryArchive(file);
     expect(library.maps.map((entry) => entry.map.name)).toEqual(['Downtown', 'Harbor']);

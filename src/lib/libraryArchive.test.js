@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect, vi } from 'vitest';
 import { zipSync } from 'fflate';
-import { buildMapArchive, buildShareArchive, unzip } from './mapArchive.js';
+import { buildMapArchive, unzip } from './mapArchive.js';
 import {
   LIBRARY_ENTRY_NAME,
   LIBRARY_FORMAT,
@@ -93,16 +93,6 @@ describe('buildLibraryArchive', () => {
 async function readEntries(blob) {
   return unzip(new Uint8Array(await blob.arrayBuffer()), { maxEntries: MAX_LIBRARY_MAPS + 1 });
 }
-
-describe('shared library', () => {
-  it('unwraps the .muap.zip envelope around the library', async () => {
-    const archive = await buildLibraryArchive([mapEntry('One'), mapEntry('Two')]);
-    const shared = await buildShareArchive(archive, 'muaps-library');
-
-    const library = await readLibraryArchive(shared);
-    expect(library.maps.map((entry) => entry.map.name)).toEqual(['One', 'Two']);
-  });
-});
 
 describe('readLibraryArchive', () => {
   it('returns null for a single-map archive, so the map reader takes it', async () => {

@@ -70,7 +70,7 @@
     <p>
       Clearing this site's data, or uninstalling the app, deletes your library.
       Use <strong>Export map</strong> or <strong>Export all maps</strong> to keep
-      a copy — a <code>.muap.zip</code> file is yours to store anywhere.
+      a copy — a <code>.muap</code> file is yours to store anywhere.
     </p>
   </section>
 
@@ -93,12 +93,12 @@
     <h2>Map copyright</h2>
     <p>
       Photographing a map for your own navigation is the ordinary case, and it is
-      what the app is for. Sharing is different: a <code>.muap.zip</code> contains
+      what the app is for. Sharing is different: a <code>.muap</code> contains
       the map image, so sending one hands someone a copy of that map.
     </p>
     <p>
       The rule of thumb is the photocopier test: if you would not photocopy it
-      and hand out copies, don't share the <code>.muap.zip</code> either. A page from
+      and hand out copies, don't share the <code>.muap</code> either. A page from
       a guide you bought is the clearest case: the book is yours, the map in it
       is not.
     </p>
