@@ -7,12 +7,14 @@ import {
   MAP_ENTRY_NAME,
   NotMuapsError,
   buildMapArchive,
+  buildShareArchive,
   crc32,
   isMuapsFile,
   readMapArchive,
   suggestedArchiveName,
   suggestedShareName,
   unzip,
+  unwrapMuapEntry,
 } from './mapArchive.js';
 
 const encoder = new TextEncoder();
@@ -513,6 +515,49 @@ describe('suggestedShareName', () => {
   it('adds the zip tail so messaging apps deliver the file', () => {
     expect(suggestedShareName('Old town plan')).toBe('Old town plan.muap.zip');
     expect(suggestedShareName('  ')).toBe('map.muap.zip');
+  });
+});
+
+describe('buildShareArchive', () => {
+  it('wraps the archive as the single .muap entry of a zip', async () => {
+    const archive = await buildMapArchive({
+      map: SAMPLE_MAP,
+      referencePoints: SAMPLE_POINTS,
+      imageBlob: sampleImage(),
+    });
+    const shared = await buildShareArchive(archive, 'Old town plan');
+    expect(shared.type).toBe('application/zip');
+
+    const entries = unzip(new Uint8Array(await shared.arrayBuffer()));
+    expect([...entries.keys()]).toEqual(['Old town plan.muap']);
+
+    // Choosing the outer zip as it is must work too, not only unzipping it.
+    const parsed = await readMapArchive(shared);
+    expect(parsed.map.name).toBe('Old town plan');
+    expect(parsed.referencePoints).toHaveLength(2);
+  });
+
+  it('produces the .muap that unzipping the shared file gives', async () => {
+    const archive = await buildMapArchive({
+      map: SAMPLE_MAP,
+      referencePoints: SAMPLE_POINTS,
+      imageBlob: sampleImage(),
+    });
+    const shared = await buildShareArchive(archive, 'Old town plan');
+    const inner = unzip(new Uint8Array(await shared.arrayBuffer())).get('Old town plan.muap');
+
+    const parsed = await readMapArchive(new Blob([inner], { type: 'application/x-muap' }));
+    expect(parsed.map.name).toBe('Old town plan');
+  });
+});
+
+describe('unwrapMuapEntry', () => {
+  it('unwraps only a one-entry zip whose entry is a .muap', () => {
+    const bytes = new Uint8Array([1, 2, 3]);
+    expect(unwrapMuapEntry(new Map([['map.muap', bytes]]))).toBe(bytes);
+    expect(unwrapMuapEntry(new Map([['map.muap', bytes], ['readme.txt', bytes]]))).toBeNull();
+    expect(unwrapMuapEntry(new Map([['map.zip', bytes]]))).toBeNull();
+    expect(unwrapMuapEntry(new Map())).toBeNull();
   });
 });
 

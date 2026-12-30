@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { zipSync } from 'fflate';
 import { flushPromises, FakeImage } from '../tests/setup.js';
-import { buildMapArchive } from './lib/mapArchive.js';
+import { buildMapArchive, buildShareArchive } from './lib/mapArchive.js';
 import { buildLibraryArchive, readLibraryArchive } from './lib/libraryArchive.js';
 import { clearFeedbackAttachment, getFeedbackAttachment } from './lib/feedback.js';
 import MapList from './MapList.svelte';
@@ -1088,6 +1088,27 @@ describe('MapList .muap imports', () => {
     selectFiles([await archiveFile()]);
 
     await waitFor(() => expect(window.location.hash).toBe('#map/1'));
+  });
+
+  it('imports a .muap.zip envelope without unzipping it', async () => {
+    dbMocks.getAllMaps.mockResolvedValue([]);
+    dbMocks.getAllReferencePoints.mockResolvedValue([]);
+    globalThis.Image = FakeImage;
+    render(MapList);
+    await screen.findByText(/no maps yet/i);
+
+    // This is the shape an export leaves the app in: the `.muap` archive sits
+    // as the only entry of the outer zip, so choosing the zip imports it.
+    const flat = await buildMapArchive({
+      map: { name: 'Shared map', imageWidth: 800, imageHeight: 600 },
+      referencePoints: [{ u: 0.1, v: 0.2, lon: 8.0, lat: 47.0 }],
+      imageBlob: new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' }),
+    });
+    const shared = await buildShareArchive(flat, 'Shared map');
+    selectFiles([new File([shared], 'Shared map.muap.zip', { type: 'application/zip' })]);
+
+    await waitFor(() => expect(dbMocks.importMap).toHaveBeenCalled());
+    expect(dbMocks.importMap.mock.calls[0][0].name).toBe('Shared map');
   });
 
   it('imports the .muap.zip name a shared map arrives under', async () => {
