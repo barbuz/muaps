@@ -5,7 +5,7 @@
   import { screenToImage, imageToScreen, getPointAtScreen, pinchZoomTransform, centerOnImagePoint, projectToImageBorder } from './lib/viewport.js';
   import { buildGraticule } from './lib/grid.js';
   import { drawGraticule, drawPendingPoint, drawReferencePoints } from './lib/draw.js';
-  import { buildMapArchive, suggestedShareName, SHARE_ARCHIVE_MIME } from './lib/mapArchive.js';
+  import { buildMapArchive, buildShareArchive, suggestedShareName, SHARE_ARCHIVE_MIME } from './lib/mapArchive.js';
   import { shareOrDownload } from './lib/saveFile.js';
   import { createPositionWatch } from './lib/geolocation.js';
   import { DEFAULT_OVERLAY_COLOR, normalizeOverlayColor } from './lib/overlayColor.js';
@@ -61,7 +61,9 @@
   // Chrome refuses to share the archive and leaves the sender to attach the file
   // by hand. Identical wording on both paths, so what a recipient reads does not
   // depend on which browser the sender happened to use.
-  const sharedMapMessage = () => `Open this map in Muaps: ${sharedMapOpenUrl()}`;
+  const sharedMapMessage = () =>
+    `If your phone offers to unzip the attachment, unzip it first. ` +
+    `Open this map in Muaps: ${sharedMapOpenUrl()}`;
 
   let { mapId = null, demo = false } = $props();
 
@@ -857,7 +859,8 @@
     exporting = true;
     try {
       const archive = await buildMapArchive({ map, referencePoints, imageBlob: map.imageBlob });
-      const file = new File([archive], suggestedShareName(map.name), { type: SHARE_ARCHIVE_MIME });
+      const shared = await buildShareArchive(archive, map.name);
+      const file = new File([shared], suggestedShareName(map.name), { type: SHARE_ARCHIVE_MIME });
       const message = sharedMapMessage();
       await shareOrDownload(file, {
         title: map.name,

@@ -3,7 +3,7 @@
   import { getAllMaps, getAllReferencePoints, addMap, importMap, deleteMap, renameMap } from './lib/db.js';
   import { createPositionWatch } from './lib/geolocation.js';
   import { isPdfFile, loadPdf, renderPdfPageToBlob, PdfReaderUnavailableError } from './lib/pdf.js';
-  import { isMuapsFile, readMapArchive, NotMuapsError, suggestedShareName, SHARE_ARCHIVE_MIME } from './lib/mapArchive.js';
+  import { isMuapsFile, readMapArchive, NotMuapsError, buildShareArchive, suggestedShareName, SHARE_ARCHIVE_MIME } from './lib/mapArchive.js';
   import { buildLibraryArchive, readLibraryArchive } from './lib/libraryArchive.js';
   import { shareOrDownload } from './lib/saveFile.js';
   import { consumeLaunchedFiles } from './lib/fileLaunch.js';
@@ -446,7 +446,7 @@
       // A file that is not a Muaps archive at all (e.g. an ordinary `.zip`) gets
       // a specific message; a genuine bug in the import path stays generic.
       if (error instanceof NotMuapsError) {
-        alert(`${file.name} is not a Muaps map file. Choose a map image, a PDF, or a .muap file.`);
+        alert(`${file.name} is not a Muaps map file. Choose a map image, a PDF, or a .muap or .muap.zip file.`);
       } else if (error instanceof PdfReaderUnavailableError) {
         alert(
           "Muaps couldn't load the PDF reader. It is downloaded in the background after install, so this needs a connection once - reconnect, open Muaps again, and the retry runs by itself. Or add a screenshot of the page instead.",
@@ -460,9 +460,10 @@
     }
   }
 
-  // A shared map arrives as a `.muap` archive. The thumbnail is regenerated
-  // locally rather than trusted from the archive, and the map plus its points
-  // are stored in one transaction so a failure leaves nothing half-imported.
+  // A shared map arrives as a `.muap` archive, often inside a `.muap.zip`
+  // envelope. The thumbnail is regenerated locally rather than trusted from the
+  // archive, and the map plus its points are stored in one transaction so a
+  // failure leaves nothing half-imported.
   async function importArchive(file) {
     const parsed = await readMapArchive(file);
     const mapId = await storeArchive(parsed);
@@ -725,7 +726,8 @@
       );
       libraryProgress = { label: 'Saving…' };
 
-      const file = new File([archive], suggestedShareName('muaps-library'), { type: SHARE_ARCHIVE_MIME });
+      const shared = await buildShareArchive(archive, 'muaps-library');
+      const file = new File([shared], suggestedShareName('muaps-library'), { type: SHARE_ARCHIVE_MIME });
       await shareOrDownload(file, { title: 'Muaps library' });
     } catch (error) {
       console.error('Error exporting maps:', error);
@@ -810,9 +812,10 @@
       </p>
       <p>
         Choose it from your downloads or messages and it opens here, on this
-        device. It is often named <code>.muap.zip</code>; choose it as it is
-        rather than unzipping it. Add Muaps to your home screen to keep it
-        working offline.
+        device. It arrives as a <code>.muap.zip</code>. If your phone offers
+        to unzip it, unzip it and choose the <code>.muap</code> file inside;
+        Muaps also opens the <code>.muap.zip</code> as it is. Add Muaps to your
+        home screen to keep it working offline.
       </p>
       <div class="receive-actions">
         <button class="upload-btn" onclick={openMapFilePicker}>Choose the map file</button>
